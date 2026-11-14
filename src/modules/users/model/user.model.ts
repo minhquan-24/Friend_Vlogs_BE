@@ -3,10 +3,10 @@ import {
   Column,
   Model,
   PrimaryKey,
-  AutoIncrement,
   AllowNull,
   Unique,
   DataType,
+  Default,
 } from 'sequelize-typescript';
 
 @Table({
@@ -17,9 +17,9 @@ import {
 })
 export class User extends Model<User> {
   @PrimaryKey
-  @AutoIncrement
-  @Column(DataType.INTEGER)
-  declare id: number;
+  @Default(DataType.UUIDV4)
+  @Column(DataType.UUID)
+  declare id: string;
 
   @AllowNull(false)
   @Unique
