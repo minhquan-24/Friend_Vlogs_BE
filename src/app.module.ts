@@ -7,7 +7,14 @@ import { InjectConnection } from '@nestjs/sequelize';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 
+import { CommonModule } from './modules/common/common.module';
 import { UsersModule } from './modules/users/users.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { GroupsModule } from './modules/groups/groups.module';
+import { ChallengesModule } from './modules/challenges/challenges.module';
+import { PostsModule } from './modules/posts/posts.module';
+import { R2Module } from './modules/r2/r2.module';
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -17,20 +24,56 @@ import { UsersModule } from './modules/users/users.module';
     SequelizeModule.forRootAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
-      useFactory: (configService: ConfigService) => ({
-        dialect: 'postgres',
-        host: configService.getOrThrow<string>('DB_HOST'),
-        port: Number(configService.getOrThrow<string>('DB_PORT')),
-        username: configService.getOrThrow<string>('DB_USERNAME'),
-        password: configService.getOrThrow<string>('DB_PASSWORD'),
-        database: configService.getOrThrow<string>('DB_DATABASE'),
+      useFactory: (configService: ConfigService) => {
+        const databaseUrl =
+          configService.get<string>('DATABASE_URL_POOLED') ||
+          configService.get<string>('DATABASE_URL');
 
-        autoLoadModels: true,
-        synchronize: false,
-        logging: false,
-      }),
+        const isSync = configService.get<string>('DB_SYNCHRONIZE') === 'true';
+
+        if (databaseUrl) {
+          return {
+            dialect: 'postgres',
+            uri: databaseUrl,
+            dialectOptions: {
+              ssl: {
+                require: true,
+                rejectUnauthorized: false,
+              },
+            },
+            autoLoadModels: true,
+            synchronize: isSync,
+            logging: false,
+          };
+        }
+
+        return {
+          dialect: 'postgres',
+          host: configService.get<string>('DB_HOST', 'localhost'),
+          port: Number(configService.get<string>('DB_PORT', '5432')),
+          username: configService.get<string>('DB_USERNAME', 'postgres'),
+          password: configService.get<string>('DB_PASSWORD', 'postgres'),
+          database: configService.get<string>('DB_DATABASE', 'neondb'),
+          dialectOptions: {
+            ssl: {
+              require: true,
+              rejectUnauthorized: false,
+            },
+          },
+          autoLoadModels: true,
+          synchronize: isSync,
+          logging: false,
+        };
+      },
     }),
+
+    CommonModule,
     UsersModule,
+    AuthModule,
+    GroupsModule,
+    ChallengesModule,
+    PostsModule,
+    R2Module,
   ],
   controllers: [AppController],
   providers: [AppService],
@@ -42,10 +85,11 @@ export class AppModule implements OnApplicationBootstrap {
   ) {}
 
   async onApplicationBootstrap() {
-    const [rows] = await this.sequelize.query(
-      'SELECT current_database() AS database, current_user AS username, NOW() AS server_time',
-    );
-
-    console.log('PostgreSQL connection verified:', rows);
+    try {
+      await this.sequelize.authenticate();
+      console.log('Database connection verified successfully.');
+    } catch (err) {
+      console.warn('Database connection warning:', err.message);
+    }
   }
 }
