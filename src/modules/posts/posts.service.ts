@@ -414,7 +414,7 @@ export class PostsService {
         { model: PostImage },
         { model: PostReaction },
       ],
-      order: [['createdAt', 'DESC'], ['id', 'DESC']],
+      order: [['created_at', 'DESC'], ['id', 'DESC']],
       limit: limit + 1,
     });
 

@@ -72,4 +72,16 @@ export class Post extends Model<Post> {
 
   @HasMany(() => PostReaction)
   declare reactions: PostReaction[];
+
+  @Column({
+    type: DataType.DATE,
+    field: 'created_at',
+  })
+  declare createdAt: Date;
+
+  @Column({
+    type: DataType.DATE,
+    field: 'updated_at',
+  })
+  declare updatedAt: Date;
 }
