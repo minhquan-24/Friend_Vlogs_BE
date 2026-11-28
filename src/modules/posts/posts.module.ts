@@ -9,6 +9,7 @@ import { PostsController } from './posts.controller';
 import { GroupsModule } from '../groups/groups.module';
 import { ChallengesModule } from '../challenges/challenges.module';
 import { R2Module } from '../r2/r2.module';
+import { StorageModule } from '../storage/storage.module';
 import { IdempotencyKey } from '../common/model/idempotency-key.model';
 
 @Module({
@@ -23,6 +24,7 @@ import { IdempotencyKey } from '../common/model/idempotency-key.model';
     GroupsModule,
     ChallengesModule,
     R2Module,
+    StorageModule,
   ],
   controllers: [PostsController],
   providers: [PostsService],

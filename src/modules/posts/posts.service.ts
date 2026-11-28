@@ -17,6 +17,7 @@ import { User } from '../users/model/user.model';
 import { DailyChallenge } from '../challenges/model/daily-challenge.model';
 import { IdempotencyKey } from '../common/model/idempotency-key.model';
 import { R2Service } from '../r2/r2.service';
+import { StorageService } from '../storage/storage.service';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -39,6 +40,7 @@ export class PostsService {
     private readonly groupsService: GroupsService,
     private readonly challengesService: ChallengesService,
     private readonly r2Service: R2Service,
+    private readonly storageService: StorageService,
   ) {
     if (!fs.existsSync(this.uploadDir)) {
       fs.mkdirSync(this.uploadDir, { recursive: true });
@@ -125,13 +127,15 @@ export class PostsService {
       resultObjectKey = uploadResult.objectKey;
       byteSize = uploadResult.byteSize;
     } else {
-      const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.jpg`;
-      const filePath = path.join(this.uploadDir, filename);
-
-      await fs.promises.writeFile(filePath, fileBuffer);
-
-      resultUrl = `/uploads/${filename}`;
-      resultObjectKey = objectKey || filename;
+      const stored = await this.storageService.saveBuffer(
+        fileBuffer,
+        objectKey || `upload-${Date.now()}.jpg`,
+        'image/jpeg',
+        { subfolder: 'posts' },
+      );
+      resultUrl = stored.url;
+      resultObjectKey = objectKey || stored.fileName;
+      byteSize = stored.byteSize;
     }
 
     if (intentId) {
@@ -192,12 +196,13 @@ export class PostsService {
         resolvedObjectKey = uploadResult.objectKey;
         resolvedByteSize = uploadResult.byteSize;
       } else {
-        const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.jpg`;
-        const filePath = path.join(this.uploadDir, filename);
-        await fs.promises.writeFile(filePath, file.buffer);
-        resolvedImageUrl = `/uploads/${filename}`;
-        resolvedObjectKey = filename;
-        resolvedByteSize = file.buffer.length;
+        const stored = await this.storageService.saveFile(file, {
+          uploaderId: userId,
+          subfolder: `crew-${groupId}`,
+        });
+        resolvedImageUrl = stored.url;
+        resolvedObjectKey = stored.fileName;
+        resolvedByteSize = stored.byteSize;
       }
     } else if (dto.base64) {
       // 2. Nếu gửi chuỗi base64
@@ -214,12 +219,18 @@ export class PostsService {
         resolvedObjectKey = uploadResult.objectKey;
         resolvedByteSize = uploadResult.byteSize;
       } else {
-        const filename = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.jpg`;
-        const filePath = path.join(this.uploadDir, filename);
-        await fs.promises.writeFile(filePath, buffer);
-        resolvedImageUrl = `/uploads/${filename}`;
-        resolvedObjectKey = filename;
-        resolvedByteSize = buffer.length;
+        const stored = await this.storageService.saveBuffer(
+          buffer,
+          `mobile-${Date.now()}.jpg`,
+          'image/jpeg',
+          {
+            uploaderId: userId,
+            subfolder: `crew-${groupId}`,
+          },
+        );
+        resolvedImageUrl = stored.url;
+        resolvedObjectKey = stored.fileName;
+        resolvedByteSize = stored.byteSize;
       }
     }
 
