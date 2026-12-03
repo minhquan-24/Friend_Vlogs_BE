@@ -14,6 +14,7 @@ import { GroupsModule } from './modules/groups/groups.module';
 import { ChallengesModule } from './modules/challenges/challenges.module';
 import { PostsModule } from './modules/posts/posts.module';
 import { R2Module } from './modules/r2/r2.module';
+import { StorageModule } from './modules/storage/storage.module';
 
 @Module({
   imports: [
@@ -74,6 +75,7 @@ import { R2Module } from './modules/r2/r2.module';
     ChallengesModule,
     PostsModule,
     R2Module,
+    StorageModule,
   ],
   controllers: [AppController],
   providers: [AppService],
