@@ -108,11 +108,13 @@ export class PostsController {
     @Query('cursor') cursor?: string,
     @Query('limit') limit?: number,
     @Query('challengeId') challengeId?: string,
+    @Query('date') date?: string,
   ) {
     return this.postsService.getTimeline(groupId, userId, {
       cursor,
       limit,
       challengeId,
+      date,
     });
   }
 

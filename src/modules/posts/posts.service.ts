@@ -395,6 +395,7 @@ export class PostsService {
       cursor?: string;
       limit?: number;
       challengeId?: string;
+      date?: string;
     },
   ) {
     await this.groupsService.checkMembership(groupId, userId);
@@ -406,11 +407,20 @@ export class PostsService {
       whereClause.challengeId = query.challengeId;
     }
 
+    const challengeInclude: any = {
+      model: DailyChallenge,
+      attributes: ['id', 'challengeDate', 'prompt'],
+    };
+    if (query.date && /^\d{4}-\d{2}-\d{2}$/.test(query.date)) {
+      challengeInclude.where = { challengeDate: query.date };
+      challengeInclude.required = true;
+    }
+
     const posts = await this.postModel.findAll({
       where: whereClause,
       include: [
         { model: User, attributes: ['id', 'displayName'] },
-        { model: DailyChallenge, attributes: ['id', 'challengeDate', 'prompt'] },
+        challengeInclude,
         { model: PostImage },
         { model: PostReaction },
       ],

@@ -20,8 +20,9 @@ export class ChallengesController {
     @Param('groupId') groupId: string,
     @CurrentUser('sub') userId: string,
     @Body('prompt') prompt: string,
+    @Body('date') date?: string,
   ) {
-    return this.challengesService.createChallenge(groupId, userId, prompt);
+    return this.challengesService.createChallenge(groupId, userId, prompt, date);
   }
 
   @Get('today')
