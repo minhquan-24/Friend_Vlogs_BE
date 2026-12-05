@@ -214,14 +214,9 @@ export class GroupsService {
     }
 
     const hash = this.hashInviteCode(inviteCode);
-    let group = await this.groupModel.findOne({
+    const group = await this.groupModel.findOne({
       where: { inviteCodeHash: hash },
     });
-
-    // Fallback for demo code CREW24 if none matches
-    if (!group && inviteCode.trim().toUpperCase() === 'CREW24') {
-      group = await this.groupModel.findOne();
-    }
 
     if (!group) {
       throw new NotFoundException('Invalid or expired invitation code');

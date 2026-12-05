@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/sequelize';
 import { DailyChallenge } from './model/daily-challenge.model';
 import { Post } from '../posts/model/post.model';
@@ -28,19 +28,11 @@ export class ChallengesService {
     });
 
     if (count === 0) {
-      const defaultPrompts = [
-        'Share one small thing that made today easier',
-        'Show something green near you',
-        'Your view right now',
-      ];
-
-      for (let i = 0; i < defaultPrompts.length; i++) {
-        await this.challengeModel.create<DailyChallenge>({
-          challengeDate: today,
-          displayOrder: i + 1,
-          prompt: defaultPrompts[i],
-        } as any);
-      }
+      await this.challengeModel.create<DailyChallenge>({
+        challengeDate: today,
+        displayOrder: 1,
+        prompt: 'Share one small thing that made today easier',
+      } as any);
     }
   }
 
@@ -201,27 +193,48 @@ export class ChallengesService {
     return this.challengeModel.findByPk(challengeId);
   }
 
-  async createChallenge(groupId: string, userId: string, prompt: string) {
-    await this.groupsService.checkMembership(groupId, userId);
-    if (!prompt || !prompt.trim()) {
-      throw new Error('Challenge prompt is required');
+  async createChallenge(
+    groupId: string,
+    userId: string,
+    prompt: string,
+    date?: string,
+  ) {
+    const membership = await this.groupsService.checkMembership(groupId, userId);
+    if (membership.role !== 'OWNER') {
+      throw new ForbiddenException('Only the crew owner can set daily challenges');
     }
-    const today = this.getTodayUtcString();
-    const count = await this.challengeModel.count({
-      where: { challengeDate: today },
+    if (!prompt || !prompt.trim()) {
+      throw new BadRequestException('Challenge prompt is required');
+    }
+
+    const targetDate =
+      date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : this.getTodayUtcString();
+
+    // One challenge per day: update existing challenge for targetDate if present, else create
+    const existing = await this.challengeModel.findOne({
+      where: { challengeDate: targetDate },
+      order: [['displayOrder', 'ASC']],
     });
 
-    const newChallenge = await this.challengeModel.create<DailyChallenge>({
-      challengeDate: today,
-      displayOrder: count + 1,
-      prompt: prompt.trim(),
-    } as any);
+    let savedChallenge: DailyChallenge;
+    if (existing) {
+      existing.prompt = prompt.trim();
+      await existing.save();
+      savedChallenge = existing;
+    } else {
+      savedChallenge = await this.challengeModel.create<DailyChallenge>({
+        challengeDate: targetDate,
+        displayOrder: 1,
+        prompt: prompt.trim(),
+      } as any);
+    }
 
     return {
-      challengeId: newChallenge.id,
-      displayOrder: newChallenge.displayOrder,
-      challengeDescription: newChallenge.prompt,
-      prompt: newChallenge.prompt,
+      challengeId: savedChallenge.id,
+      challengeDate: savedChallenge.challengeDate,
+      displayOrder: savedChallenge.displayOrder,
+      challengeDescription: savedChallenge.prompt,
+      prompt: savedChallenge.prompt,
       submission: null,
       postCount: 0,
     };

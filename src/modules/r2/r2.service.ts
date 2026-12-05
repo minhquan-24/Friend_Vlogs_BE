@@ -23,27 +23,38 @@ export class R2Service {
   private readonly publicUrl: string;
   private readonly isConfigured: boolean;
 
-  constructor(private readonly configService: ConfigService) {
-    const accountId = this.configService.get<string>('R2_ACCOUNT_ID');
-    const accessKeyId = this.configService.get<string>('R2_ACCESS_KEY_ID');
-    const secretAccessKey = this.configService.get<string>('R2_SECRET_ACCESS_KEY');
-    this.bucketName = this.configService.get<string>('R2_BUCKET_NAME', '');
-    this.publicUrl = (this.configService.get<string>('R2_PUBLIC_URL', '')).replace(/\/+$/, '');
+  private isValidConfigValue(value?: string): boolean {
+    const trimmed = (value || '').trim();
+    if (!trimmed) return false;
+    return !/^your_/i.test(trimmed);
+  }
 
-    if (accountId && accessKeyId && secretAccessKey && this.bucketName) {
+  constructor(private readonly configService: ConfigService) {
+    const accountId = this.configService.get<string>('R2_ACCOUNT_ID')?.trim();
+    const accessKeyId = this.configService.get<string>('R2_ACCESS_KEY_ID')?.trim();
+    const secretAccessKey = this.configService.get<string>('R2_SECRET_ACCESS_KEY')?.trim();
+    this.bucketName = (this.configService.get<string>('R2_BUCKET_NAME', '')).trim();
+    this.publicUrl = (this.configService.get<string>('R2_PUBLIC_URL', '')).trim().replace(/\/+$/, '');
+
+    if (
+      this.isValidConfigValue(accountId) &&
+      this.isValidConfigValue(accessKeyId) &&
+      this.isValidConfigValue(secretAccessKey) &&
+      this.isValidConfigValue(this.bucketName)
+    ) {
       this.s3Client = new S3Client({
         region: 'auto',
         endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
         credentials: {
-          accessKeyId,
-          secretAccessKey,
+          accessKeyId: accessKeyId!,
+          secretAccessKey: secretAccessKey!,
         },
       });
       this.isConfigured = true;
       this.logger.log(`Cloudflare R2 initialized with bucket: "${this.bucketName}"`);
     } else {
       this.isConfigured = false;
-      this.logger.warn('Cloudflare R2 is not fully configured. Set R2_* environment variables to enable.');
+      this.logger.warn('Cloudflare R2 is not configured (using local storage fallback). Set valid R2_* environment variables to enable.');
     }
   }
 
